@@ -42,3 +42,13 @@ def test_service_detection_uses_source_port_for_responses():
     report = summarize([response])
     assert report["services"] == {"telnet": 1}
     assert any(item["type"] == "plaintext-service" for item in report["findings"])
+
+
+def test_port_scan_ports_are_scoped_to_each_destination():
+    records = [
+        PacketRecord(float(port), "10.0.0.2", destination, "TCP", 40000, port, 60)
+        for destination in ("10.0.0.8", "10.0.0.9")
+        for port in range(20, 30)
+    ]
+    findings = summarize(records)["findings"]
+    assert not any(item["type"] == "possible-port-scan" for item in findings)

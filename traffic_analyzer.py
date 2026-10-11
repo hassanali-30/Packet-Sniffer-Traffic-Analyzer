@@ -93,7 +93,7 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
     protocol_counts = Counter(record.protocol for record in packet_list)
     endpoint_bytes = Counter()
     conversations = Counter()
-    destination_ports: dict[str, set[int]] = defaultdict(set)
+    destination_ports: dict[tuple[str, str], set[int]] = defaultdict(set)
     dns_queries = Counter()
     services = Counter()
     findings: list[dict[str, Any]] = []
@@ -104,19 +104,24 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
         endpoints = tuple(sorted((record.source, record.destination)))
         conversations[endpoints] += record.length
         if record.destination_port is not None:
-            destination_ports[record.source].add(record.destination_port)
+            destination_ports[(record.source, record.destination)].add(
+                record.destination_port
+            )
         service = service_for(record.destination_port) or service_for(record.source_port)
         if service:
             services[service] += 1
         if record.dns_query:
             dns_queries[record.dns_query] += 1
 
-    for source, ports in destination_ports.items():
+    for (source, destination), ports in destination_ports.items():
         if len(ports) >= 20:
             findings.append({
                 "type": "possible-port-scan",
                 "source": source,
-                "detail": f"{len(ports)} destination ports observed",
+                "destination": destination,
+                "detail": (
+                    f"{len(ports)} destination ports observed on {destination}"
+                ),
                 "severity": "medium",
             })
 
