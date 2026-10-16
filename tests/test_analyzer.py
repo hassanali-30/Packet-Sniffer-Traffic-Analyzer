@@ -52,3 +52,12 @@ def test_port_scan_ports_are_scoped_to_each_destination():
     ]
     findings = summarize(records)["findings"]
     assert not any(item["type"] == "possible-port-scan" for item in findings)
+
+
+def test_ports_spread_over_time_are_not_reported_as_a_scan():
+    records = [
+        PacketRecord(float(index * 61), "10.0.0.2", "10.0.0.8", "TCP", 40000, port, 60)
+        for index, port in enumerate(range(20, 40))
+    ]
+    findings = summarize(records)["findings"]
+    assert not any(item["type"] == "possible-port-scan" for item in findings)

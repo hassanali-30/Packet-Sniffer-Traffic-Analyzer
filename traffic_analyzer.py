@@ -11,7 +11,7 @@ import argparse
 import json
 import platform
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
 
@@ -21,6 +21,8 @@ COMMON_PORTS = {
     445: "smb", 587: "submission", 993: "imaps", 995: "pop3s",
     3389: "rdp", 5353: "mdns",
 }
+PORT_SCAN_THRESHOLD = 20
+PORT_SCAN_WINDOW_SECONDS = 60
 
 
 @dataclass
@@ -93,7 +95,7 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
     protocol_counts = Counter(record.protocol for record in packet_list)
     endpoint_bytes = Counter()
     conversations = Counter()
-    destination_ports: dict[tuple[str, str], set[int]] = defaultdict(set)
+    destination_activity: dict[tuple[str, str], list[tuple[float, int]]] = defaultdict(list)
     dns_queries = Counter()
     services = Counter()
     findings: list[dict[str, Any]] = []
@@ -104,8 +106,8 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
         endpoints = tuple(sorted((record.source, record.destination)))
         conversations[endpoints] += record.length
         if record.destination_port is not None:
-            destination_ports[(record.source, record.destination)].add(
-                record.destination_port
+            destination_activity[(record.source, record.destination)].append(
+                (record.timestamp, record.destination_port)
             )
         service = service_for(record.destination_port) or service_for(record.source_port)
         if service:
@@ -113,17 +115,29 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
         if record.dns_query:
             dns_queries[record.dns_query] += 1
 
-    for (source, destination), ports in destination_ports.items():
-        if len(ports) >= 20:
-            findings.append({
-                "type": "possible-port-scan",
-                "source": source,
-                "destination": destination,
-                "detail": (
-                    f"{len(ports)} destination ports observed on {destination}"
-                ),
-                "severity": "medium",
-            })
+    for (source, destination), activity in destination_activity.items():
+        window: deque[tuple[float, int]] = deque()
+        port_counts: Counter[int] = Counter()
+        for timestamp, port in sorted(activity):
+            while window and timestamp - window[0][0] > PORT_SCAN_WINDOW_SECONDS:
+                _, expired_port = window.popleft()
+                port_counts[expired_port] -= 1
+                if port_counts[expired_port] == 0:
+                    del port_counts[expired_port]
+            window.append((timestamp, port))
+            port_counts[port] += 1
+            if len(port_counts) >= PORT_SCAN_THRESHOLD:
+                findings.append({
+                    "type": "possible-port-scan",
+                    "source": source,
+                    "destination": destination,
+                    "detail": (
+                        f"{len(port_counts)} destination ports observed on "
+                        f"{destination} within {PORT_SCAN_WINDOW_SECONDS} seconds"
+                    ),
+                    "severity": "medium",
+                })
+                break
 
     plaintext_services = {"ftp", "telnet", "pop3", "imap", "smtp"}
     for service in sorted(plaintext_services & set(services)):

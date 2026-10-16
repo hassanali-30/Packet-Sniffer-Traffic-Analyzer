@@ -83,7 +83,7 @@ Live capture is disabled by default unless an interface is explicitly supplied. 
 
 ## Findings
 
-- **Possible port scan:** one source contacted at least 20 destination ports in the observed capture.
+- **Possible port scan:** one source contacted at least 20 ports on the same destination within 60 seconds.
 - **Plaintext service:** traffic used a commonly cleartext service port such as Telnet, FTP, POP3, IMAP, or SMTP.
 
 These are review signals, not proof of compromise. Encrypted traffic, NAT, proxies, virtual networks, and legitimate administrative activity can affect interpretation.
