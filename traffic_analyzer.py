@@ -113,7 +113,8 @@ def summarize(records: Iterable[PacketRecord]) -> dict[str, Any]:
         if service:
             services[service] += 1
         if record.dns_query:
-            dns_queries[record.dns_query] += 1
+            # DNS names are case-insensitive; normalize before aggregation.
+            dns_queries[record.dns_query.rstrip(".").casefold()] += 1
 
     for (source, destination), activity in destination_activity.items():
         window: deque[tuple[float, int]] = deque()
