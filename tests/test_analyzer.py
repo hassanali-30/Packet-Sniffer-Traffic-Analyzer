@@ -61,3 +61,11 @@ def test_ports_spread_over_time_are_not_reported_as_a_scan():
     ]
     findings = summarize(records)["findings"]
     assert not any(item["type"] == "possible-port-scan" for item in findings)
+
+
+def test_dns_query_aggregation_is_case_insensitive():
+    records = [
+        PacketRecord(1.0, "10.0.0.2", "8.8.8.8", "UDP", 53000, 53, 80, "Example.ORG."),
+        PacketRecord(2.0, "10.0.0.2", "8.8.8.8", "UDP", 53001, 53, 80, "example.org"),
+    ]
+    assert summarize(records)["dns_queries"] == [{"query": "example.org", "count": 2}]
