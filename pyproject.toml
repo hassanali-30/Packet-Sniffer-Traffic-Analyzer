@@ -13,4 +13,4 @@ dependencies = ["scapy>=2.5,<3"]
 test = ["pytest>=8,<9"]
 
 [project.scripts]
-traffic-analyzer = "traffic_analyzer:main"
+traffic-analyzer-gui = "traffic_analyzer_gui:main"
